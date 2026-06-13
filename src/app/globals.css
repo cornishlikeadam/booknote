@@ -1,0 +1,15 @@
+@import "../styles/design-tokens.css";
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html, body {
+  background: var(--bn-bg);
+  color: var(--bn-ink);
+  font-family: var(--bn-font-display);
+}
+
+* { transition-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1); }
+
+::selection { background: rgba(0, 242, 254, 0.25); }

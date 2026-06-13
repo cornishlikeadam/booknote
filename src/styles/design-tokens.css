@@ -1,0 +1,215 @@
+/* ================================================================
+   BOOK.NOTE — DESIGN TOKENS  ("Polaroid Holo" / "Neo-Vintage Holographic")
+   ----------------------------------------------------------------
+   THIS IS THE FILE TO PLAY WITH.
+   Every color, radius, shadow, glow and typeface in the app reads
+   from these variables. Change a value here → the whole app shifts.
+
+   Two complete themes ship in this file:
+     :root            → "Polaroid Holo"  (warm ivory, daylight, default)
+     [data-theme=nvh] → "Holo Chronicles" (obsidian dark, neon HUD)
+   Toggle by setting data-theme="nvh" on <html>.
+   ================================================================ */
+
+:root {
+  /* ---- Surfaces: the Polaroid side ---- */
+  --bn-bg: #fbf7f0;              /* warm ivory base — never cold gray */
+  --bn-card: #fffdf8;            /* instant-photo card face */
+  --bn-frame: #f0e6d2;           /* parchment / vintage Apple cream frame */
+  --bn-hairline: #e2d9c8;        /* hairline chrome/pearl dividers — never heavy black */
+
+  /* ---- Ink: the Apple side ---- */
+  --bn-ink: #141414;             /* primary text, near-black */
+  --bn-ink-2: #4c4c4c;           /* graphite secondary */
+  --bn-ink-3: #8a8276;           /* captions, metadata */
+
+  /* ---- Accents: the Holographic side ---- */
+  --bn-accent: #00f2fe;          /* luminescent electric cyan — AI intervention points */
+  --bn-accent-2: #4facfe;        /* deep prism blue — gradient partner */
+  --bn-lilac: #c4b5fd;           /* soft lilac */
+  --bn-blush: #ffd6e8;           /* blush hologram */
+  --bn-alert: #ff5f56;           /* subtle crimson — destructive / contradiction flags */
+
+  /* ---- The prism: used on edges, rings, active states ---- */
+  --bn-prism: linear-gradient(120deg, #00f2fe 0%, #4facfe 35%, #c4b5fd 70%, #ffd6e8 100%);
+
+  /* ---- Shape: modernized instant-photo frames ---- */
+  --bn-radius-card: 22px;        /* 20–24px per spec */
+  --bn-radius-chip: 10px;
+
+  /* ---- Depth: soft lift, no loud gamer effects ---- */
+  --bn-shadow-card: 0 1px 2px rgba(20, 20, 20, 0.06), 0 8px 24px rgba(20, 20, 20, 0.07);
+  --bn-shadow-lift: 0 2px 4px rgba(20, 20, 20, 0.08), 0 16px 40px rgba(20, 20, 20, 0.12);
+  --bn-glow: 0 0 0 1px rgba(0, 242, 254, 0.35), 0 0 24px rgba(79, 172, 254, 0.25);
+
+  /* ---- Type: organic narrative vs. synthetic intelligence ----
+     Book content reads like a hardcover (serif).
+     Everything the SYSTEM says wears a terminal voice (mono).   */
+  --bn-font-book: Georgia, "Times New Roman", "Iowan Old Style", serif;
+  --bn-font-system: "SF Mono", ui-monospace, "Courier New", monospace;
+  --bn-font-display: -apple-system, "SF Pro Display", "Helvetica Neue", Inter, sans-serif;
+
+  /* ---- Motion: 150–250ms, quiet ---- */
+  --bn-motion: 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* ================================================================
+   THEME 2 — "HOLO CHRONICLES" (Neo-Vintage Holographic dark mode)
+   The reading-sprint theme: deep slate void, parchment frames,
+   HUD cyan. Flip <html data-theme="nvh"> to enter.
+   ================================================================ */
+[data-theme="nvh"] {
+  --bn-bg: #0d1117;              /* deep slate / obsidian void */
+  --bn-card: #131a23;
+  --bn-frame: #f0e6d2;           /* parchment frames stay physical & warm */
+  --bn-hairline: #233040;
+
+  --bn-ink: #f0e6d2;
+  --bn-ink-2: #b7ad99;
+  --bn-ink-3: #7d8590;
+
+  --bn-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.5), 0 10px 30px rgba(0, 0, 0, 0.45);
+  --bn-shadow-lift: 0 2px 6px rgba(0, 0, 0, 0.55), 0 18px 48px rgba(0, 0, 0, 0.5);
+  --bn-glow: 0 0 0 1px rgba(0, 242, 254, 0.5), 0 0 32px rgba(0, 242, 254, 0.22);
+}
+
+/* ================================================================
+   SIGNATURE COMPONENT RECIPES
+   Reusable classes the components lean on. Tweak freely.
+   ================================================================ */
+
+/* The Polaroid card: heavy physical frame + bottom caption strip */
+.bn-polaroid {
+  background: var(--bn-card);
+  border: 1px solid var(--bn-hairline);
+  border-radius: var(--bn-radius-card);
+  box-shadow: var(--bn-shadow-card);
+  padding: 14px 14px 0;
+  transition: transform var(--bn-motion), box-shadow var(--bn-motion);
+}
+.bn-polaroid:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--bn-shadow-lift);
+}
+.bn-polaroid .bn-caption {
+  font-family: var(--bn-font-system);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  color: var(--bn-ink-3);
+  border-top: 1px solid var(--bn-hairline);
+  margin: 12px -14px 0;
+  padding: 10px 14px;
+  text-transform: uppercase;
+}
+
+/* Holographic edge: iridescent ring for active/AI elements */
+.bn-holo-edge {
+  position: relative;
+}
+.bn-holo-edge::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 1px;
+  background: var(--bn-prism);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  opacity: 0.7;
+  pointer-events: none;
+}
+
+/* The AI voice: every system utterance is terminal-flavored */
+.bn-sys {
+  font-family: var(--bn-font-system);
+  font-size: 12.5px;
+  color: var(--bn-ink-2);
+}
+.bn-sys::before {
+  content: "[SYS] ";
+  color: var(--bn-accent-2);
+}
+
+/* Book content: classic editorial hardcover feel */
+.bn-book-text {
+  font-family: var(--bn-font-book);
+  font-size: 1.05rem;
+  line-height: 1.6;
+  letter-spacing: 0.01em;
+  color: var(--bn-ink);
+}
+
+/* The Ingestion Scan Line: replaces a boring spinner during OCR */
+.bn-scanline {
+  position: relative;
+  overflow: hidden;
+}
+.bn-scanline::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--bn-accent), transparent);
+  box-shadow: 0 0 12px var(--bn-accent);
+  animation: bn-scan 1.8s ease-in-out infinite;
+}
+@keyframes bn-scan {
+  0%   { top: 0%;   opacity: 0.2; }
+  50%  { top: 96%;  opacity: 1; }
+  100% { top: 0%;   opacity: 0.2; }
+}
+
+/* Citation slip: pinned paper, not a bland footnote chip */
+.bn-citation-slip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  background: var(--bn-frame);
+  color: var(--bn-ink);
+  font-family: var(--bn-font-system);
+  font-size: 11px;
+  padding: 4px 10px;
+  border-radius: 4px 12px 12px 4px;
+  border-left: 3px solid var(--bn-accent-2);
+  box-shadow: 0 1px 3px rgba(20, 20, 20, 0.12);
+  cursor: pointer;
+  transition: box-shadow var(--bn-motion);
+}
+.bn-citation-slip:hover { box-shadow: var(--bn-glow); }
+
+/* Voice orb: spectral ring + breathing halo */
+.bn-voice-orb {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 30% 30%, var(--bn-card), var(--bn-frame));
+  border: 1px solid var(--bn-hairline);
+  box-shadow: var(--bn-shadow-card);
+  position: relative;
+  cursor: pointer;
+}
+.bn-voice-orb::before {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  background: var(--bn-prism);
+  opacity: 0.55;
+  filter: blur(1px);
+  z-index: -1;
+}
+.bn-voice-orb.bn-listening::before {
+  animation: bn-breathe 1.6s ease-in-out infinite;
+}
+@keyframes bn-breathe {
+  0%, 100% { transform: scale(1);    opacity: 0.45; }
+  50%      { transform: scale(1.18); opacity: 0.85; }
+}
+
+/* Accessibility floor: never punish reduced-motion users */
+@media (prefers-reduced-motion: reduce) {
+  .bn-polaroid, .bn-citation-slip { transition: none; }
+  .bn-scanline::after, .bn-voice-orb.bn-listening::before { animation: none; }
+}
