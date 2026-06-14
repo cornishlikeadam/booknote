@@ -35,6 +35,20 @@ export function contextBlock(chunks: Array<{ chunk_id: string; content: string; 
     .join("\n\n");
 }
 
+export const PODCAST_SCRIPT_WORKFLOW = `Dual-host podcast workflow:
+1. Read the provided context blocks and identify 4-6 source-backed beats worth discussing aloud.
+2. Shape the beats into a conversation between exactly two speakers: Host A and Host B.
+3. Host A is the lower/male lead voice: frames the episode, names the thesis, and keeps transitions moving.
+4. Host B is the brighter/female cohost voice: asks sharp questions, reacts, clarifies, and surfaces implications.
+5. Alternate speakers turn-by-turn. Do not create monologues, narrator lines, stage directions, SSML, markdown, or sound effects.
+6. Keep each turn to 1-3 spoken sentences. Remove dense formatting. Make the text sound natural when read by TTS.
+7. Stay strictly grounded in the context. Add [[cite:CHUNK_ID]] markers after source-backed claims, but do not invent outside facts.
+
+Return JSON only:
+{"title": "", "hosts": {"host_a": {"speaker": "Host A", "voice": "male", "style": "grounded lead host"}, "host_b": {"speaker": "Host B", "voice": "female", "style": "curious cohost"}}, "segments": [{"speaker": "Host A", "voice": "male", "text": ""}, {"speaker": "Host B", "voice": "female", "text": ""}]}
+
+Requirements: 12-18 segments, Host A starts, Host B ends, every segment uses speaker exactly "Host A" or "Host B".`;
+
 /** Personalized output prompts, keyed by output kind. */
 export const OUTPUT_PROMPTS: Record<string, (mode: string) => string> = {
   summary: (mode) =>
@@ -62,11 +76,13 @@ export const OUTPUT_PROMPTS: Record<string, (mode: string) => string> = {
   quiz: (mode) =>
     `Create a multiple-choice quiz from the provided context for a ${mode}. Return JSON only: {"questions": [{"question": "", "choices": ["", "", "", ""], "correct_index": 0, "explanation": ""}]} (8 questions, exactly 4 choices each, correct_index 0-3)`,
   podcast: () =>
-    `Write a two-host "Audio Overview" podcast script discussing the provided context, in the style of an engaging deep-dive conversation. Hosts should explain concepts, riff on connections, and surface the most interesting/important points — grounded only in the context, no outside facts. Return JSON only: {"title": "", "segments": [{"speaker": "Host A", "text": ""}, {"speaker": "Host B", "text": ""}, ...]} (12-18 alternating segments, 1-3 sentences each, conversational tone)`,
+    PODCAST_SCRIPT_WORKFLOW,
   mindmap: () =>
     `Build a concept map of the provided context. Identify the central topic and the key concepts, entities, and how they relate. Return JSON only: {"topic": "", "nodes": [{"id": "n1", "label": "", "group": ""}], "edges": [{"from": "n1", "to": "n2", "label": ""}]} (1 central node plus 8-14 supporting nodes, group is a short category label, edges connect related/dependent concepts with a short relationship label)`,
   briefing: (mode) =>
-    `Write a "briefing document" — a dense executive overview of the provided context for a ${mode} — in the style of a research briefing. Return JSON only: {"title": "", "overview": "", "key_themes": [{"theme": "", "detail": ""}], "notable_details": [""], "conclusion": ""} (3-5 key themes, 4-6 notable details)`,
+    `Write a "briefing memo" — a dense executive overview of the provided context for a ${mode} — in the style of a research briefing. Return JSON only: {"title": "", "overview": "", "key_themes": [{"theme": "", "detail": ""}], "notable_details": [""], "conclusion": ""} (3-5 key themes, 4-6 notable details)`,
+  briefing_memo: (mode) =>
+    `Write a "briefing memo" — a dense executive overview of the provided context for a ${mode} — in the style of a research briefing. Return JSON only: {"title": "", "overview": "", "key_themes": [{"theme": "", "detail": ""}], "notable_details": [""], "conclusion": ""} (3-5 key themes, 4-6 notable details)`,
 };
 
 /** System prompt for chat scoped to a multi-source Notebook (cross-document synthesis). */

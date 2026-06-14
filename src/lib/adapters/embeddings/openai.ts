@@ -1,14 +1,28 @@
 import OpenAI from "openai";
-import { EMBEDDING_DIM, type EmbeddingAdapter } from "./index";
+import {
+  EMBEDDING_DIM,
+  assertEmbeddingDimensions,
+  normalizeEmbeddingInputs,
+  requireEnv,
+  type EmbeddingAdapter,
+} from "./utils";
 
 export const openaiEmbeddings: EmbeddingAdapter = {
   async embed(texts) {
-    const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY! });
+    const input = normalizeEmbeddingInputs(texts);
+    if (input.length === 0) return [];
+
+    const client = new OpenAI({ apiKey: requireEnv("OPENAI_API_KEY") });
     const res = await client.embeddings.create({
-      model: process.env.EMBEDDING_MODEL ?? "text-embedding-3-small",
-      input: texts,
+      model: process.env.EMBEDDING_MODEL?.trim() || "text-embedding-3-small",
+      input,
       dimensions: EMBEDDING_DIM,
     });
-    return res.data.map((d) => d.embedding);
+
+    const vectors = [...res.data]
+      .sort((a, b) => a.index - b.index)
+      .map((d) => d.embedding);
+    assertEmbeddingDimensions(vectors, "OpenAI embedding response");
+    return vectors;
   },
 };

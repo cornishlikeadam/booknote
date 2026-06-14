@@ -5,6 +5,7 @@
  * "smart" tier handles synthesis and grounded answers. (Cost-control strategy.)
  */
 export type ChatMessage = { role: "user" | "assistant"; content: string };
+export type LLMProvider = "anthropic" | "openai" | "mock";
 
 export interface LLMAdapter {
   /** Streamed completion — returns an async iterable of text deltas. */
@@ -13,6 +14,7 @@ export interface LLMAdapter {
     messages: ChatMessage[];
     tier?: "fast" | "smart";
     maxTokens?: number;
+    temperature?: number;
   }): AsyncIterable<string>;
 
   /** Non-streamed completion. */
@@ -21,6 +23,8 @@ export interface LLMAdapter {
     messages: ChatMessage[];
     tier?: "fast" | "smart";
     maxTokens?: number;
+    temperature?: number;
+    responseFormat?: "text" | "json";
   }): Promise<string>;
 }
 import { anthropicAdapter } from "./anthropic";
@@ -32,7 +36,8 @@ import { isMockMode } from "@/lib/supabase/mockDbServer";
 export const mockLLMAdapter: LLMAdapter = {
   stream(opts) {
     const userMsg = opts.messages[opts.messages.length - 1]?.content || "";
-    const chunkMatches = Array.from(userMsg.matchAll(/<chunk id="([^"]+)" source="([^"]+)" page="([^"]*)">([\s\S]*?)<\/chunk>/g));
+    const promptText = `${opts.system}\n\n${userMsg}`;
+    const chunkMatches = Array.from(promptText.matchAll(/<chunk id="([^"]+)" source="([^"]+)" page="([^"]*)">([\s\S]*?)<\/chunk>/g));
     const queryMatch = userMsg.match(/USER QUERY:\s*([\s\S]*)$/);
     const query = queryMatch ? queryMatch[1].trim() : "your query";
 
@@ -86,7 +91,8 @@ Is there anything specific you would like to know about this?`;
 
   async complete(opts) {
     const userMsg = opts.messages[opts.messages.length - 1]?.content || "";
-    const chunkMatches = Array.from(userMsg.matchAll(/<chunk id="([^"]+)" source="([^"]+)" page="([^"]*)">([\s\S]*?)<\/chunk>/g));
+    const promptText = `${opts.system}\n\n${userMsg}`;
+    const chunkMatches = Array.from(promptText.matchAll(/<chunk id="([^"]+)" source="([^"]+)" page="([^"]*)">([\s\S]*?)<\/chunk>/g));
     const snippets = chunkMatches.map(m => m[4].trim());
     const combinedText = snippets.join(" ");
     
@@ -108,6 +114,7 @@ Is there anything specific you would like to know about this?`;
     else if (userMsg.includes("outline") || opts.system.includes("outline")) kind = "outline";
     else if (userMsg.includes("narration") || opts.system.includes("narration")) kind = "narration";
     else if (userMsg.includes("resume_bridge") || opts.system.includes("resume_bridge")) kind = "resume_bridge";
+    else if (userMsg.includes("podcast") || opts.system.includes("podcast")) kind = "podcast";
 
     if (kind === "summary") {
       return JSON.stringify({
@@ -287,10 +294,21 @@ Is there anything specific you would like to know about this?`;
       segments.push({ speaker: "Host A", text: `There's also a great section on ${uniqWords[4] || "supporting details"} that I think is worth flagging.${firstCiteOf(chunkMatches, 2)}` });
       segments.push({ speaker: "Host B", text: `Totally — and it's a good reminder that ${uniqWords[5] || "the details"} matter just as much as the big picture here.` });
       segments.push({ speaker: "Host A", text: `So if you take one thing away from this, focus on how ${uniqWords[0] || "the central topic"} and ${uniqWords[1] || "its key partner concept"} work together.` });
-      segments.push({ speaker: "Host B", text: `Couldn't agree more. That's our Audio Overview — thanks for listening, and check the sources for the full picture.` });
+      segments.push({ speaker: "Host B", text: `And that connection gives the whole source a clearer shape than it might have on a first read.${firstCiteOf(chunkMatches, 3)}` });
+      segments.push({ speaker: "Host A", text: `Another useful beat is ${uniqWords[6] || "the supporting evidence"}, because it shows how the argument moves from setup to consequence.` });
+      segments.push({ speaker: "Host B", text: `Yes, and it keeps the episode from being just summary. It gives us a way to ask what actually changes because of ${uniqWords[2] || "that idea"}.` });
+      segments.push({ speaker: "Host A", text: `So the practical read is: track the main claim, then watch how the later sections test or refine it.` });
+      segments.push({ speaker: "Host B", text: `Couldn't agree more. That's our Audio Overview. Check the source text for the full picture.` });
       return JSON.stringify({
         title: `Audio Overview: ${titles[0] || "Your Notebook"}`,
-        segments,
+        hosts: {
+          host_a: { speaker: "Host A", voice: "male", style: "grounded lead host" },
+          host_b: { speaker: "Host B", voice: "female", style: "curious cohost" },
+        },
+        segments: segments.map((segment) => ({
+          ...segment,
+          voice: segment.speaker === "Host B" ? "female" : "male",
+        })),
       }, null, 2);
     } else if (kind === "mindmap") {
       const topic = uniqWords[0] || "Central Topic";
@@ -338,16 +356,72 @@ function firstCiteOf(chunkMatches: RegExpMatchArray[], idx: number): string {
   return id ? ` [[cite:${id}]]` : "";
 }
 
+function configuredProvider(): LLMProvider {
+  const provider = process.env.LLM_PROVIDER?.trim().toLowerCase();
+  if (provider === "openai" || provider === "anthropic" || provider === "mock") {
+    return provider;
+  }
+  return "anthropic";
+}
+
+function hasUsableSecret(name: string): boolean {
+  const value = process.env[name]?.trim();
+  if (!value) return false;
+  if (value.includes("...") || value.includes("<") || value.includes(">")) return false;
+  return true;
+}
+
+function missingKey(provider: Exclude<LLMProvider, "mock">): Error {
+  const envName = provider === "openai" ? "OPENAI_API_KEY" : "ANTHROPIC_API_KEY";
+  return new Error(
+    `${envName} is required for LLM_PROVIDER=${provider}. Add a real key or set LLM_PROVIDER=mock for local canned responses.`
+  );
+}
+
 export function getLLM(): LLMAdapter {
+  const provider = configuredProvider();
+  if (provider === "mock") {
+    return mockLLMAdapter;
+  }
+
+  if (provider === "openai") {
+    if (!hasUsableSecret("OPENAI_API_KEY")) {
+      if (isMockMode()) return mockLLMAdapter;
+      throw missingKey("openai");
+    }
+    return openaiAdapter;
+  }
+
+  if (hasUsableSecret("ANTHROPIC_API_KEY")) {
+    return anthropicAdapter;
+  }
+
   if (isMockMode()) {
     return mockLLMAdapter;
   }
-  switch (process.env.LLM_PROVIDER ?? "anthropic") {
+
+  throw missingKey("anthropic");
+}
+
+export function getAvailableLLMProvider(): LLMProvider {
+  const provider = configuredProvider();
+  if (provider === "mock") return "mock";
+  if (provider === "openai" && hasUsableSecret("OPENAI_API_KEY")) return "openai";
+  if (provider === "anthropic" && hasUsableSecret("ANTHROPIC_API_KEY")) return "anthropic";
+  if (isMockMode()) return "mock";
+  return provider;
+}
+
+export function getLLMByProvider(provider: LLMProvider): LLMAdapter {
+  switch (provider) {
+    case "mock":
+      return mockLLMAdapter;
     case "openai":
+      if (!hasUsableSecret("OPENAI_API_KEY")) throw missingKey("openai");
       return openaiAdapter;
     case "anthropic":
     default:
+      if (!hasUsableSecret("ANTHROPIC_API_KEY")) throw missingKey("anthropic");
       return anthropicAdapter;
   }
 }
-

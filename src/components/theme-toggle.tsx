@@ -8,7 +8,7 @@ export function ThemeToggle() {
     document.documentElement.dataset.theme = nvh ? "nvh" : "";
   }, [nvh]);
   return (
-    <button onClick={() => setNvh(!nvh)} className="bn-sys rounded-chip border border-hairline px-3 py-1.5">
+    <button type="button" onClick={() => setNvh(!nvh)} className="bn-filter-chip">
       {nvh ? "daylight" : "chronicle"}
     </button>
   );

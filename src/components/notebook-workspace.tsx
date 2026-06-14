@@ -13,7 +13,7 @@ const STUDIO_KINDS: { kind: string; label: string; hint: string }[] = [
   { kind: "study_guide", label: "Study Guide", hint: "sections, glossary, discussion questions" },
   { kind: "faq", label: "FAQ", hint: "common questions, answered" },
   { kind: "quiz", label: "Quiz", hint: "test yourself, with explanations" },
-  { kind: "briefing", label: "Briefing Doc", hint: "executive-style overview" },
+  { kind: "briefing", label: "Briefing Memo", hint: "executive-style overview" },
 ];
 
 const KIND_LABELS: Record<string, string> = Object.fromEntries(STUDIO_KINDS.map((k) => [k.kind, k.label]));

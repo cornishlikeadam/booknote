@@ -10,6 +10,17 @@ html, body {
   font-family: var(--bn-font-display);
 }
 
+body {
+  min-height: 100vh;
+  background:
+    linear-gradient(135deg, hsl(40 54% 96%) 0%, hsl(195 62% 94%) 42%, hsl(332 82% 96%) 100%),
+    var(--bn-bg);
+}
+
 * { transition-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1); }
+
+button, input {
+  font: inherit;
+}
 
 ::selection { background: rgba(0, 242, 254, 0.25); }

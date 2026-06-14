@@ -157,7 +157,7 @@ terminal" framing.
 | **Library** | Polaroid grid, thumbnail-first, dropzone as the first card. Processing cards show the scan line. |
 | **Reader** | Split pane: left = document text inside a heavy Polaroid frame (serif), right = grounded chat with citation slips and one-tap output actions. |
 | **Search** | Single global field, results grouped by document, snippets with highlighted matches. |
-| **Billing** | Three plan cards; the Pro card wears the prism edge. |
+| **Billing** | Free and Pro plan cards; the Pro card wears the prism edge. |
 
 Spacing is Apple-disciplined: an 8px base grid, whitespace doing the hierarchy work that
 borders would otherwise do.

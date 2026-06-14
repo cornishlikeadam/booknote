@@ -9,12 +9,14 @@ export type NotebookCardData = {
   description: string | null;
   source_count: number;
   created_at: string;
+  is_public?: boolean;
 };
 
 /** A notebook: same Polaroid frame as a document, but it's a workspace, not a single source. */
 export function NotebookCard({ notebook }: { notebook: NotebookCardData }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
+  const [isPublic, setIsPublic] = useState(notebook.is_public ?? false);
 
   async function remove(e: React.MouseEvent) {
     e.preventDefault();
@@ -23,6 +25,26 @@ export function NotebookCard({ notebook }: { notebook: NotebookCardData }) {
     setBusy(true);
     await fetch(`/api/notebooks/${notebook.id}`, { method: "DELETE" });
     router.refresh();
+  }
+
+  async function togglePublic(e: React.MouseEvent) {
+    e.preventDefault();
+    e.stopPropagation();
+    const nextVal = !isPublic;
+    setIsPublic(nextVal);
+
+    try {
+      const res = await fetch("/api/social/share", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ targetType: "notebook", targetId: notebook.id, isPublic: nextVal }),
+      });
+
+      if (!res.ok) throw new Error("Share update failed");
+    } catch (error) {
+      console.error(error);
+      setIsPublic(!nextVal);
+    }
   }
 
   return (
@@ -39,14 +61,26 @@ export function NotebookCard({ notebook }: { notebook: NotebookCardData }) {
 
       <div className="bn-caption flex items-center justify-between">
         <span>{notebook.source_count} source{notebook.source_count === 1 ? "" : "s"}</span>
-        <button
-          onClick={remove}
-          disabled={busy}
-          className="opacity-0 transition-opacity group-hover:opacity-100 hover:underline"
-          style={{ color: "var(--bn-alert)" }}
-        >
-          delete
-        </button>
+        <div className="flex gap-2 items-center" onClick={(e) => e.stopPropagation()}>
+          <button
+            onClick={togglePublic}
+            className="text-[10px] px-2 py-0.5 rounded border border-hairline hover:bg-ink hover:text-canvas transition-colors"
+            style={{
+              borderColor: isPublic ? "var(--bn-prism)" : "var(--bn-hairline)",
+              color: isPublic ? "var(--bn-accent-2)" : "inherit"
+            }}
+          >
+            {isPublic ? "public" : "private"}
+          </button>
+          <button
+            onClick={remove}
+            disabled={busy}
+            className="opacity-0 transition-opacity group-hover:opacity-100 hover:underline"
+            style={{ color: "var(--bn-alert)" }}
+          >
+            delete
+          </button>
+        </div>
       </div>
     </Link>
   );

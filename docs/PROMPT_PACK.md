@@ -11,9 +11,19 @@ These are **product prompts** wired into the orchestration layer (`src/lib/rag/p
 | 5 | Action steps extractor | `actionStepsPrompt(profile)` | kind=actions | Checklist card |
 | 6 | Short-form script mode | `scriptModePrompt()` | kind=script | Hook/Body/CTA script — Creator Pack |
 | 7 | Audio narration prep | `narrationPrepPrompt()` | kind=narration → TTS | Voice-ready rewrite (no inline citations, short sentences, spoken transitions) |
+| 7a | Dual-host podcast workflow | `PODCAST_SCRIPT_WORKFLOW` | kind=podcast → `/api/voice/tts` per segment | Host A / Host B script with male/female voice intent |
 | 8 | Semantic search explainer | `searchExplainerPrompt()` | `POST /api/search` (explain=true) | One-line relevance note per result |
 | 9 | Resume/work bridge | `resumeBridgePrompt()` | kind=resume_bullets | Career Pack / Resume.Beer integration |
 | 10 | Persona extraction (JSON) | `personaExtractionPrompt(role, objective)` | structured outputs (zod-validated) | `extracted_nodes[]` with relevance scores |
+
+## Dual-host podcast workflow
+`PODCAST_SCRIPT_WORKFLOW` formats retrieved context into a JSON-only two-host audio script:
+
+1. Identify 4-6 source-backed beats worth discussing aloud.
+2. Assign Host A as the lower/male lead voice and Host B as the brighter/female cohost voice.
+3. Alternate Host A and Host B for 12-18 short spoken segments.
+4. Keep claims grounded with `[[cite:CHUNK_ID]]` markers while avoiding markdown, SSML, sound effects, and narrator lines.
+5. Return `title`, `hosts`, and `segments`; the audio client strips citation markers before requesting TTS.
 
 ## Anti-hallucination contract (applies to 1, 2, 10)
 1. Context blocks are delimited and id-tagged server-side; the model never sees raw user files.

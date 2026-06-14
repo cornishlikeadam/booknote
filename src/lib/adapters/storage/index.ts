@@ -15,7 +15,9 @@ import { isMockMode } from "@/lib/supabase/mockDbServer";
 import fs from "fs";
 import path from "path";
 
-const STORAGE_DIR = path.join(process.cwd(), ".storage");
+const isVercel = process.env.VERCEL === "1" || !!process.env.VERCEL;
+const STORAGE_DIR = isVercel ? "/tmp/.storage" : path.join(process.cwd(), ".storage");
+
 
 export const localStorageAdapter: StorageAdapter = {
   async upload(filePath, file, contentType) {

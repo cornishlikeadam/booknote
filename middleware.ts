@@ -5,7 +5,7 @@ const PROTECTED = ["/library", "/reader", "/search", "/billing"];
 
 export async function middleware(request: NextRequest) {
   let response = NextResponse.next({ request });
-  const isMock = !process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.MOCK === "true";
+  const isMock = !process.env.NEXT_PUBLIC_SUPABASE_URL;
 
   let authenticated = false;
   if (isMock) {
@@ -28,8 +28,18 @@ export async function middleware(request: NextRequest) {
       }
     );
 
-    const { data: { user } } = await supabase.auth.getUser();
-    authenticated = !!user;
+    const {
+      data: { session },
+      error: sessionError,
+    } = await supabase.auth.getSession();
+
+    if (!sessionError && session?.access_token) {
+      const {
+        data: { user },
+        error: userError,
+      } = await supabase.auth.getUser(session.access_token);
+      authenticated = !!user && !userError;
+    }
   }
 
   if (!authenticated && PROTECTED.some((p) => request.nextUrl.pathname.startsWith(p))) {

@@ -79,11 +79,16 @@ export interface NotebookSourceWithDoc extends NotebookSource {
 /** A single line in an Audio Overview ("Studio" podcast) script. */
 export interface PodcastSegment {
   speaker: string;
+  voice?: "male" | "female" | string;
   text: string;
 }
 
 export interface PodcastScript {
   title: string;
+  hosts?: {
+    host_a?: { speaker: "Host A" | string; voice?: "male" | string; style?: string };
+    host_b?: { speaker: "Host B" | string; voice?: "female" | string; style?: string };
+  };
   segments: PodcastSegment[];
 }
 

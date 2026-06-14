@@ -5,6 +5,7 @@ out/
 .env.local
 .env*.local
 .vercel
+.storage/
 *.tsbuildinfo
 next-env.d.ts
 .DS_Store

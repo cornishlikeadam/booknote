@@ -2,13 +2,15 @@
 
 One Postgres database (Supabase) for app data AND semantic search via `pgvector`. No separate vector DB at MVP — fewer moving parts, one bill, one backup. The vector adapter (`src/lib/adapters/vector/`) means Qdrant/Pinecone can be swapped in later without touching app code.
 
-Run: `supabase/migrations/0001_init.sql` (Supabase SQL editor or `supabase db push`).
+Run the files in `supabase/migrations/` in order with the Supabase SQL editor or `supabase db push`.
 
 ## Tables
 
 | Table | Purpose | Key columns |
 |---|---|---|
-| `profiles` | 1:1 with `auth.users`; plan + role mode | `plan` (free/pro/creator/career), `persona` (student/creator/researcher/job_seeker/founder) |
+| `profiles` | 1:1 with `auth.users`; user preferences and legacy plan fields | `default_mode`, `plan`, `email`, `display_name` |
+| `billing_customers` | Stripe customer mapping isolated from profiles | `user_id`, `stripe_customer_id`, `email` |
+| `billing_subscriptions` | Stripe subscription lifecycle snapshots | `stripe_subscription_id`, `status`, `current_period_end`, `cancel_at_period_end` |
 | `documents` | One row per upload | `status` (uploading→processing→ready→error), `storage_path`, `page_count`, `metadata` jsonb |
 | `chunks` | RAG units | `content`, `embedding vector(1536)`, `page`, `section`, `token_count`, `tsv` (generated tsvector for keyword leg) |
 | `conversations` | Chat sessions | `document_ids uuid[]` (multi-doc = cross-book synthesis) |

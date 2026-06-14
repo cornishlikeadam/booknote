@@ -20,9 +20,11 @@ This is documented in full in **[BUILD_GUIDE.md](./BUILD_GUIDE.md)** (steps A–
    - A [Supabase](https://supabase.com) project's URL + anon key + service role key (required — this is the real database/auth/storage, replacing mock mode).
    - One LLM key (Anthropic or OpenAI) — this replaces the canned mock responses with real AI.
    - An embeddings key (OpenAI or Gemini) for semantic search / RAG.
-2. In the Supabase SQL editor, run **both** migrations in order:
+2. In the Supabase SQL editor, run the migrations in order:
    - `supabase/migrations/0001_init.sql` (core schema: documents, chunks, chat, RLS, pgvector)
    - `supabase/migrations/0002_notebooks.sql` (Notebooks + Studio outputs)
+   - `supabase/migrations/0003_social_feed.sql` (social feed tables, if you are keeping that feature)
+   - `supabase/migrations/0004_billing.sql` (Stripe billing customer/subscription state)
 3. `npm run dev` and smoke-test using BUILD_GUIDE.md section F (includes a Notebooks/Studio checklist).
 
 Once `NEXT_PUBLIC_SUPABASE_URL` is set, mock mode automatically turns off (`isMockMode()` in `src/lib/supabase/mockDbServer.ts`) — no code changes needed.

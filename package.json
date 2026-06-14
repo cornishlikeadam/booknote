@@ -1,7 +1,8 @@
 {
   "name": "booknote",
   "version": "0.1.0",
-  "private": true,
+  "private": false,
+  "license": "MIT",
   "description": "BOOK.NOTE — AI reading & document intelligence platform. Private uploads, grounded chat, semantic search, tailored outputs, voice.",
   "scripts": {
     "dev": "next dev",

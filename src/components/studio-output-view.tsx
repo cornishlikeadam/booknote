@@ -153,7 +153,7 @@ function QuizView({ content }: { content: any }) {
 
 function BriefingView({ content }: { content: any }) {
   return (
-    <Card title="Briefing Document">
+    <Card title="Briefing Memo">
       <div className="mt-2 space-y-4">
         <h3 className="bn-book-text text-xl">{content.title}</h3>
         <p className="text-sm">{content.overview}</p>

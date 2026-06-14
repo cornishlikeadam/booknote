@@ -1,5 +1,5 @@
 export function isMockMode(): boolean {
-  return !process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.MOCK === "true";
+  return !process.env.NEXT_PUBLIC_SUPABASE_URL;
 }
 
 function getMockUserCookie(): string | null {

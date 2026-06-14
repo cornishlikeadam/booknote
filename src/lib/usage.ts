@@ -1,4 +1,4 @@
-import { supabaseAdmin } from "@/lib/supabase/admin";
+import { supabaseAdmin, supabaseServiceRole } from "@/lib/supabase/admin";
 
 /** Free-tier ceilings — tune freely. Pro = effectively uncapped for MVP. */
 export const LIMITS = {
@@ -33,7 +33,7 @@ export async function checkChatAllowed(owner: string) {
 }
 
 export async function logUsage(owner: string, kind: string, inputTokens = 0, outputTokens = 0) {
-  await supabaseAdmin().from("usage_events").insert({
+  await supabaseServiceRole().from("usage_events").insert({
     owner, kind, input_tokens: inputTokens, output_tokens: outputTokens,
   });
 }

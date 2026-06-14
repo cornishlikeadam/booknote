@@ -1,6 +1,6 @@
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { cookies } from "next/headers";
-import { isMockMode, MockSupabaseClient } from "./mockDbServer";
+import { getSupabaseAnonKey, getSupabaseUrl, isMockMode, MockSupabaseClient } from "./mockDbServer";
 
 /** Per-request Supabase client bound to the user's session (RLS enforced). */
 export function supabaseServer() {
@@ -9,8 +9,8 @@ export function supabaseServer() {
   }
   const cookieStore = cookies();
   return createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    getSupabaseUrl(),
+    getSupabaseAnonKey(),
     {
       cookies: {
         getAll: () => cookieStore.getAll(),
@@ -27,4 +27,3 @@ export function supabaseServer() {
     }
   );
 }
-

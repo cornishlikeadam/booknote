@@ -11,6 +11,7 @@ const OUTPUT_KINDS = [
   { kind: "action_steps", label: "Actions" },
   { kind: "script", label: "Script" },
   { kind: "flashcards", label: "Flashcards" },
+  { kind: "briefing", label: "Briefing" },
 ];
 
 export function ChatPanel({ documentIds, notebookId }: { documentIds?: string[]; notebookId?: string }) {

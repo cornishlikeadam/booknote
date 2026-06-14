@@ -1,3 +1,14 @@
+import { openaiEmbeddings } from "./openai";
+import { geminiEmbeddings } from "./gemini";
+import type { EmbeddingAdapter } from "./utils";
+export type { EmbeddingAdapter, EmbeddingOptions, EmbeddingPurpose } from "./utils";
+export {
+  EMBEDDING_BATCH_SIZE,
+  EMBEDDING_DIM,
+  assertEmbeddingDimensions,
+  normalizeEmbeddingInputs,
+} from "./utils";
+
 /**
  * EMBEDDING PROVIDER ADAPTER
  * Both providers are pinned to EMBEDDING_DIMENSIONS (default 1536)
@@ -5,32 +16,17 @@
  * providers AFTER ingesting documents, re-embed your library —
  * embedding spaces from different models are not interchangeable.
  */
-export interface EmbeddingAdapter {
-  embed(texts: string[]): Promise<number[][]>;
-}
-
-import { openaiEmbeddings } from "./openai";
-import { geminiEmbeddings } from "./gemini";
-import { isMockMode } from "@/lib/supabase/mockDbServer";
-
-export const mockEmbeddings: EmbeddingAdapter = {
-  async embed(texts) {
-    return texts.map(() => Array.from({ length: EMBEDDING_DIM }, () => Math.random() - 0.5));
-  }
-};
-
 export function getEmbeddings(): EmbeddingAdapter {
-  if (isMockMode()) {
-    return mockEmbeddings;
-  }
-  switch (process.env.EMBEDDING_PROVIDER ?? "openai") {
+  const provider = (process.env.EMBEDDING_PROVIDER ?? "openai").trim().toLowerCase();
+
+  switch (provider) {
     case "gemini":
       return geminiEmbeddings;
     case "openai":
-    default:
       return openaiEmbeddings;
+    default:
+      throw new Error(
+        `Unsupported EMBEDDING_PROVIDER="${process.env.EMBEDDING_PROVIDER}". Use "openai" or "gemini".`
+      );
   }
 }
-
-export const EMBEDDING_DIM = Number(process.env.EMBEDDING_DIMENSIONS ?? 1536);
-

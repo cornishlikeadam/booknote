@@ -80,17 +80,16 @@ If a scanned (image-only) PDF returns "No extractable text," that's expected on 
 
 ## G. Stripe (when you're ready to charge)
 
-1. Create two products in the Stripe dashboard:
+1. Create one product in the Stripe dashboard:
    - **Pro** — recurring monthly price → copy price ID to `STRIPE_PRICE_PRO_MONTHLY`
-   - **Creator Pack** — one-time price → `STRIPE_PRICE_CREATOR_PACK`
 2. Copy your secret key to `STRIPE_SECRET_KEY`.
 3. Local webhook testing:
    ```bash
    stripe listen --forward-to localhost:3000/api/stripe/webhook
    ```
    Copy the printed signing secret to `STRIPE_WEBHOOK_SECRET`.
-4. In production, add a webhook endpoint at `{your-domain}/api/stripe/webhook` for events: `checkout.session.completed`, `customer.subscription.updated`, `customer.subscription.deleted`.
-5. Test: `/billing` → Upgrade → pay with card `4242 4242 4242 4242` → profile `plan` flips to `pro`.
+4. In production, add a webhook endpoint at `{your-domain}/api/stripe/webhook` for events: `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.paid`, `invoice.payment_failed`.
+5. Test: `/billing` → Upgrade to Pro → pay with card `4242 4242 4242 4242` → `billing_customers` and `billing_subscriptions` record the Stripe customer/subscription state.
 
 ## H. Deploy (Vercel)
 

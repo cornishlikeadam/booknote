@@ -2,7 +2,8 @@ import { supabaseServer } from "@/lib/supabase/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { getLLM } from "@/lib/adapters/llm";
 import { retrieve, resolveCitations } from "@/lib/rag/retrieve";
-import { GROUNDED_ASSISTANT_SYSTEM, SYNTHESIS_SYSTEM, NOTEBOOK_CHAT_SYSTEM, contextBlock } from "@/lib/rag/prompts";
+import { GROUNDED_ASSISTANT_SYSTEM, SYNTHESIS_SYSTEM, NOTEBOOK_CHAT_SYSTEM } from "@/lib/rag/prompts";
+import { buildGroundedChatMessages, buildGroundedSystemPrompt, estimateTokens } from "@/lib/rag/generation";
 import { checkChatAllowed, logUsage } from "@/lib/usage";
 
 export const maxDuration = 120;
@@ -21,7 +22,7 @@ export async function POST(req: Request) {
   if (!user) return new Response("Unauthorized", { status: 401 });
 
   const { query, documentIds: docIdsIn, notebookId, conversationId } = await req.json();
-  if (!query?.trim()) return new Response("Empty query", { status: 400 });
+  if (typeof query !== "string" || !query.trim()) return new Response("Empty query", { status: 400 });
 
   try {
     await checkChatAllowed(user.id);
@@ -37,6 +38,9 @@ export async function POST(req: Request) {
     const { data: sources } = await db
       .from("notebook_sources").select("*").eq("notebook_id", notebookId).eq("owner", user.id);
     documentIds = ((sources as any[]) ?? []).map((s) => s.document_id);
+  }
+  if (notebookId && (!documentIds || documentIds.length === 0)) {
+    return new Response("Add at least one source to this notebook first.", { status: 400 });
   }
 
   // conversation bookkeeping
@@ -57,8 +61,13 @@ export async function POST(req: Request) {
   // RETRIEVE — grounded context only
   const chunks = await retrieve({ query, owner: user.id, documentIds, limit: 8 });
   const crossBook = new Set(chunks.map((c) => c.document_id)).size > 1;
-  const system = notebookId ? NOTEBOOK_CHAT_SYSTEM : crossBook ? SYNTHESIS_SYSTEM : GROUNDED_ASSISTANT_SYSTEM;
-  const context = contextBlock(chunks);
+  const baseSystem = notebookId ? NOTEBOOK_CHAT_SYSTEM : crossBook ? SYNTHESIS_SYSTEM : GROUNDED_ASSISTANT_SYSTEM;
+  const system = buildGroundedSystemPrompt({
+    baseSystem,
+    chunks,
+    contextLabel: "VECTOR RETRIEVAL CONTEXT",
+  });
+  const messages = buildGroundedChatMessages(query);
 
   const llm = getLLM();
   const encoder = new TextEncoder();
@@ -71,11 +80,9 @@ export async function POST(req: Request) {
       try {
         for await (const delta of llm.stream({
           system,
-          messages: [{
-            role: "user",
-            content: `CONTEXT BLOCKS:\n${context || "(no relevant passages found)"}\n\nUSER QUERY:\n${query}`,
-          }],
+          messages,
           tier: "smart",
+          temperature: 0.2,
         })) {
           fullAnswer += delta;
           send({ delta });
@@ -86,7 +93,7 @@ export async function POST(req: Request) {
           conversation_id: convoId, owner: user.id, role: "assistant",
           content: text, citations,
         });
-        await logUsage(user.id, "chat", Math.ceil(context.length / 4), Math.ceil(fullAnswer.length / 4));
+        await logUsage(user.id, "chat", estimateTokens(system, ...messages.map((m) => m.content)), Math.ceil(fullAnswer.length / 4));
         send({ done: true, text, citations, conversationId: convoId });
       } catch (e: unknown) {
         send({ error: e instanceof Error ? e.message : "Generation failed." });

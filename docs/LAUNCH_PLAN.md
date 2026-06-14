@@ -16,7 +16,7 @@ Machine vs. output, in order. Software earns trust before anything physical ship
 ## Weeks 7–9 · Multi-Doc Synthesis + Outputs (Milestone 3)
 - Checkbox multi-select in library → cross-book chat (synthesis prompt auto-switches).
 - Output engine: summary, notes, flashcards, actions, script. Exports (md/pdf).
-- Voice: read-aloud (metered) + speech input. Stripe live mode: Free / Pro / Creator Pack.
+- Voice: read-aloud (metered) + speech input. Stripe live mode: Free / Pro monthly.
 
 ## Weeks 10–13 · Polish, Meter, Launch (Milestone 4)
 - Usage dashboards (PostHog), cost-per-user review against `usage_events`.
