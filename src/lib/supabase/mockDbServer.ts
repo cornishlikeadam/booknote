@@ -462,7 +462,7 @@ function deleteMockUserCookie() {
 
 class MockQueryBuilder {
   private tableName: string;
-  private filters: { col: string; val: any }[] = [];
+  private filters: { col: string; val: any; op?: "eq" | "in" | "gte" | "gt" | "lte" | "lt" }[] = [];
   private orderCol: string = "";
   private orderDesc: boolean = false;
   private limitCount: number = 0;
@@ -479,12 +479,32 @@ class MockQueryBuilder {
   }
 
   eq(col: string, val: any) {
-    this.filters.push({ col, val });
+    this.filters.push({ col, val, op: "eq" });
     return this;
   }
 
   in(col: string, vals: any[]) {
-    this.filters.push({ col, val: vals });
+    this.filters.push({ col, val: vals, op: "in" });
+    return this;
+  }
+
+  gte(col: string, val: any) {
+    this.filters.push({ col, val, op: "gte" });
+    return this;
+  }
+
+  gt(col: string, val: any) {
+    this.filters.push({ col, val, op: "gt" });
+    return this;
+  }
+
+  lte(col: string, val: any) {
+    this.filters.push({ col, val, op: "lte" });
+    return this;
+  }
+
+  lt(col: string, val: any) {
+    this.filters.push({ col, val, op: "lt" });
     return this;
   }
 
@@ -530,8 +550,21 @@ class MockQueryBuilder {
 
   private matches(row: any): boolean {
     return this.filters.every((f) => {
-      if (Array.isArray(f.val)) return f.val.includes(row[f.col]);
-      return row[f.col] === f.val;
+      const v = row[f.col];
+      switch (f.op ?? "eq") {
+        case "in":
+          return Array.isArray(f.val) && f.val.includes(v);
+        case "gte":
+          return v >= f.val;
+        case "gt":
+          return v > f.val;
+        case "lte":
+          return v <= f.val;
+        case "lt":
+          return v < f.val;
+        default:
+          return v === f.val;
+      }
     });
   }
 

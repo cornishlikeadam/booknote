@@ -32,8 +32,25 @@ export async function checkChatAllowed(owner: string) {
   }
 }
 
-export async function logUsage(owner: string, kind: string, inputTokens = 0, outputTokens = 0) {
-  await supabaseServiceRole().from("usage_events").insert({
-    owner, kind, input_tokens: inputTokens, output_tokens: outputTokens,
-  });
+export async function logUsage(
+  owner: string,
+  kind: string,
+  inputTokens = 0,
+  outputTokens = 0,
+  extra?: { path?: string; latencyMs?: number | null; firstTokenMs?: number | null; cachedInputTokens?: number },
+) {
+  const base = { owner, kind, input_tokens: inputTokens, output_tokens: outputTokens };
+  if (extra) {
+    // Pilot columns (migration 0005). If not applied yet, fall back to the
+    // plain insert so plan-limit counting never breaks.
+    const { error } = await supabaseServiceRole().from("usage_events").insert({
+      ...base,
+      path: extra.path ?? null,
+      latency_ms: extra.latencyMs ?? null,
+      first_token_ms: extra.firstTokenMs ?? null,
+      cached_input_tokens: extra.cachedInputTokens ?? 0,
+    });
+    if (!error) return;
+  }
+  await supabaseServiceRole().from("usage_events").insert(base);
 }
