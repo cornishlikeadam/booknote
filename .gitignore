@@ -11,3 +11,5 @@ next-env.d.ts
 .DS_Store
 mock_db.json
 buildlog.txt
+
+.openworker-state/

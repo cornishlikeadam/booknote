@@ -5,6 +5,16 @@ import { retrieve, resolveCitations } from "@/lib/rag/retrieve";
 import { GROUNDED_ASSISTANT_SYSTEM, SYNTHESIS_SYSTEM, NOTEBOOK_CHAT_SYSTEM } from "@/lib/rag/prompts";
 import { buildGroundedChatMessages, buildGroundedSystemPrompt, estimateTokens } from "@/lib/rag/generation";
 import { checkChatAllowed, logUsage } from "@/lib/usage";
+import { harnessEnabled, streamHarnessChat } from "@/lib/harness/chat";
+import {
+  addUsage,
+  emptyUsage,
+  finishRunMetrics,
+  markFirstToken,
+  resolvedUsage,
+  startRunMetrics,
+  type UsageTotals,
+} from "@/lib/harness/measure";
 
 export const maxDuration = 120;
 
@@ -17,6 +27,7 @@ export const maxDuration = 120;
  * sources (cross-source synthesis) and bookkept against the notebook.
  */
 export async function POST(req: Request) {
+  const requestStartedAt = Date.now();
   const supabase = supabaseServer();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return new Response("Unauthorized", { status: 401 });
@@ -58,6 +69,36 @@ export async function POST(req: Request) {
     conversation_id: convoId, owner: user.id, role: "user", content: query,
   });
 
+  // Harness pilot: durable session reference lives on the conversation row
+  // (migration 0005). Absent column / mock DB simply means "start fresh".
+  let savedHarnessRef: string | null = null;
+  try {
+    const { data } = await db
+      .from("conversations")
+      .select("harness_session_ref")
+      .eq("id", convoId)
+      .eq("owner", user.id)
+      .single();
+    savedHarnessRef = (data as any)?.harness_session_ref ?? null;
+  } catch {
+    savedHarnessRef = null;
+  }
+  const harnessStore = {
+    loadRef: async () => savedHarnessRef,
+    saveRef: async (_conversationId: string, referenceJson: string) => {
+      savedHarnessRef = referenceJson;
+      try {
+        await db
+          .from("conversations")
+          .update({ harness_session_ref: referenceJson } as any)
+          .eq("id", convoId)
+          .eq("owner", user.id);
+      } catch {
+        // column not migrated yet — session just won't resume next turn
+      }
+    },
+  };
+
   // RETRIEVE — grounded context only
   const chunks = await retrieve({ query, owner: user.id, documentIds, limit: 8 });
   const crossBook = new Set(chunks.map((c) => c.document_id)).size > 1;
@@ -77,15 +118,55 @@ export async function POST(req: Request) {
     async start(controller) {
       const send = (obj: unknown) =>
         controller.enqueue(encoder.encode(`data: ${JSON.stringify(obj)}\n\n`));
+      const wantHarness = harnessEnabled();
+      const metrics = startRunMetrics({
+        conversationId: convoId,
+        requestStartedAt,
+        path: wantHarness ? "harness" : "fallback",
+        harnessAttempted: wantHarness,
+        estimatedInputTokens: estimateTokens(system, ...messages.map((m) => m.content)),
+      });
+      let harnessWasted: UsageTotals | null = null;
+      let emittedAny = false;
       try {
-        for await (const delta of llm.stream({
-          system,
-          messages,
-          tier: "smart",
-          temperature: 0.2,
-        })) {
-          fullAnswer += delta;
-          send({ delta });
+        if (wantHarness) {
+          try {
+            for await (const delta of streamHarnessChat({
+              conversationId: convoId,
+              query,
+              instructionAddendum: system,
+              store: harnessStore,
+              onUsage: (u) => addUsage(metrics.usage, u),
+            })) {
+              markFirstToken(metrics);
+              emittedAny = true;
+              fullAnswer += delta;
+              send({ delta });
+            }
+          } catch (harnessErr: unknown) {
+            // Mid-stream failure: never fall back (would duplicate output).
+            if (emittedAny) throw harnessErr;
+            // Pre-delta failure: keep the legacy stream as fallback.
+            harnessWasted = { ...metrics.usage };
+            metrics.usage = emptyUsage();
+            metrics.harnessError =
+              harnessErr instanceof Error ? harnessErr.message : "Harness unavailable";
+            metrics.path = "fallback";
+          }
+        }
+
+        if (!wantHarness || metrics.path === "fallback") {
+          for await (const delta of llm.stream({
+            system,
+            messages,
+            tier: "smart",
+            temperature: 0.2,
+          })) {
+            markFirstToken(metrics);
+            emittedAny = true;
+            fullAnswer += delta;
+            send({ delta });
+          }
         }
 
         const { text, citations } = resolveCitations(fullAnswer, chunks);
@@ -93,10 +174,45 @@ export async function POST(req: Request) {
           conversation_id: convoId, owner: user.id, role: "assistant",
           content: text, citations,
         });
-        await logUsage(user.id, "chat", estimateTokens(system, ...messages.map((m) => m.content)), Math.ceil(fullAnswer.length / 4));
-        send({ done: true, text, citations, conversationId: convoId });
+        finishRunMetrics(metrics, {
+          status: "completed",
+          estimatedOutputTokens: Math.ceil(fullAnswer.length / 4),
+          harnessError: metrics.harnessError,
+          path: metrics.path,
+        });
+        const resolved = resolvedUsage(metrics);
+        await logUsage(user.id, "chat", resolved.inputTokens, resolved.outputTokens, {
+          path: metrics.path,
+          latencyMs: metrics.latencyMs,
+          firstTokenMs: metrics.firstTokenMs,
+          cachedInputTokens: resolved.cachedInputTokens,
+        });
+        send({
+          done: true,
+          text,
+          citations,
+          conversationId: convoId,
+          metrics: {
+            path: metrics.path,
+            harnessAttempted: metrics.harnessAttempted,
+            harnessError: metrics.harnessError ?? null,
+            harnessWastedUsage: harnessWasted,
+            latencyMs: metrics.latencyMs,
+            firstTokenMs: metrics.firstTokenMs,
+            inputTokens: resolved.inputTokens,
+            outputTokens: resolved.outputTokens,
+            cachedInputTokens: resolved.cachedInputTokens,
+            estimated: resolved.estimated,
+          },
+        });
       } catch (e: unknown) {
-        send({ error: e instanceof Error ? e.message : "Generation failed." });
+        finishRunMetrics(metrics, {
+          status: "failed",
+          estimatedOutputTokens: Math.ceil(fullAnswer.length / 4),
+          harnessError: metrics.harnessError,
+          path: metrics.path,
+        });
+        send({ error: e instanceof Error ? e.message : "Generation failed.", metrics: { path: metrics.path, latencyMs: metrics.latencyMs ?? Date.now() - metrics.generationStartedAt, harnessAttempted: metrics.harnessAttempted, harnessError: metrics.harnessError ?? null } });
       } finally {
         controller.close();
       }
